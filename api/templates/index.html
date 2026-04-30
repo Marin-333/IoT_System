@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Dashboard IoT Sistema</title>
+    <link rel="stylesheet" href="/static/style.css" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link
+      rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"
+    />
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  </head>
+  <body>
+    <div class="container">
+      <header class="header">
+        <div class="header-content">
+          <div class="logo">
+            <i class="fas fa-microchip"></i>
+            <h1>IoT Dashboard</h1>
+          </div>
+          <div class="status-indicator">
+            <span class="status-dot" id="connectionStatus"></span>
+            <span id="statusText">Conectando...</span>
+          </div>
+          <div class="status-indicator">
+            <span class="status-dot" id="esp32Status"></span>
+            <span id="esp32StatusText">ESP32 Desconectado</span>
+          </div>
+        </div>
+      </header>
+
+      <main class="main-content">
+        <!-- Tarjetas de sensores en tiempo real -->
+        <section class="sensor-cards">
+          <div class="card">
+            <div class="card-header">
+              <i class="fas fa-temperature-high"></i>
+              <h3>Temperatura</h3>
+            </div>
+            <div class="card-value">
+              <span id="tempValue">--</span>
+              <span class="unit">°C</span>
+            </div>
+            <div class="card-timestamp" id="tempTimestamp">--:--</div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <i class="fas fa-tint"></i>
+              <h3>Humedad</h3>
+            </div>
+            <div class="card-value">
+              <span id="humValue">--</span>
+              <span class="unit">%</span>
+            </div>
+            <div class="card-timestamp" id="humTimestamp">--:--</div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <i class="fas fa-sun"></i>
+              <h3>Luz</h3>
+            </div>
+            <div class="card-value">
+              <span id="luzValue">--</span>
+              <span class="unit">lux</span>
+            </div>
+            <div class="card-timestamp" id="luzTimestamp">--:--</div>
+          </div>
+        </section>
+
+        <!-- Control de LEDs -->
+        <section class="control-panel">
+          <h2><i class="fas fa-sliders-h"></i> Control de LEDs</h2>
+          <!-- Indicador de Modo -->
+          <div class="mode-display">
+            <div class="mode-info">
+              <span class="mode-label">Modo Actual:</span>
+              <span class="mode-indicator manual" id="modeIndicator"
+                >MANUAL</span
+              >
+            </div>
+            <div class="mode-description" id="modeText">
+              Controlado por botones
+            </div>
+            <div class="mode-controls">
+              <button
+                class="btn btn-primary"
+                id="btnCambiarModo"
+                onclick="cambiarModo()"
+              >
+                <i class="fas fa-exchange-alt"></i> Cambiar a Automático
+              </button>
+            </div>
+          </div>
+          <div class="led-controls">
+            <div class="led-control">
+              <div class="led-info">
+                <span class="led-label">LED 1</span>
+                <div class="led-indicator" id="led1Indicator">
+                  <div class="led-dot"></div>
+                </div>
+              </div>
+              <button
+                class="led-btn"
+                id="led1Btn"
+                onclick="toggleLED(1)"
+                disabled
+              >
+                <i class="fas fa-lightbulb"></i> Encender
+              </button>
+            </div>
+
+            <div class="led-control">
+              <div class="led-info">
+                <span class="led-label">LED 2</span>
+                <div class="led-indicator" id="led2Indicator">
+                  <div class="led-dot"></div>
+                </div>
+              </div>
+              <button
+                class="led-btn"
+                id="led2Btn"
+                onclick="toggleLED(2)"
+                disabled
+              >
+                <i class="fas fa-lightbulb"></i> Encender
+              </button>
+            </div>
+          </div>
+          <div class="mode-instructions">
+            <p>
+              <i class="fas fa-info-circle"></i> Cambia el modo desde el
+              dashboard o con el botón físico del ESP32
+            </p>
+            <div class="auto-rules">
+              <strong>Modo Automático:</strong>
+              <ul>
+                <li>LED 1: Se enciende si luz < 600 lux</li>
+                <li>LED 2: Se enciende si temperatura > 25°C</li>
+                <li>Botones de LED deshabilitados</li>
+              </ul>
+              <strong>Modo Manual:</strong>
+              <ul>
+                <li>
+                  LEDs controlados por botones web y botón físico del ESP32
+                </li>
+                <li>Botones de LED habilitados para control individual</li>
+              </ul>
+            </div>
+          </div>
+        </section>
+
+        <!-- Gráficos -->
+        <section class="charts-section">
+          <div class="chart-container">
+            <h3><i class="fas fa-chart-line"></i> Histórico de Sensores</h3>
+            <canvas id="sensorChart"></canvas>
+          </div>
+        </section>
+
+        <!-- Búsqueda de Datos -->
+        <section class="search-section">
+          <h2><i class="fas fa-search"></i> Búsqueda Avanzada</h2>
+
+          <div class="search-filters">
+            <div class="filter-group">
+              <h3><i class="fas fa-calendar"></i> Rango de Fechas</h3>
+              <div class="date-filters">
+                <div class="filter-item">
+                  <label for="fechaInicio">Desde:</label>
+                  <input type="date" id="fechaInicio" class="form-input" />
+                </div>
+                <div class="filter-item">
+                  <label for="fechaFin">Hasta:</label>
+                  <input type="date" id="fechaFin" class="form-input" />
+                </div>
+              </div>
+            </div>
+
+            <div class="filter-group">
+              <h3><i class="fas fa-clock"></i> Rango de Horas</h3>
+              <div class="time-filters">
+                <div class="filter-item">
+                  <label for="horaInicio">Desde:</label>
+                  <input type="time" id="horaInicio" class="form-input" />
+                </div>
+                <div class="filter-item">
+                  <label for="horaFin">Hasta:</label>
+                  <input type="time" id="horaFin" class="form-input" />
+                </div>
+              </div>
+            </div>
+
+            <div class="filter-actions">
+              <button class="btn btn-primary" onclick="buscarDatos()">
+                <i class="fas fa-search"></i> Buscar
+              </button>
+              <button class="btn btn-secondary" onclick="limpiarFiltros()">
+                <i class="fas fa-eraser"></i> Limpiar
+              </button>
+              <button class="btn btn-info" onclick="verEstadisticas()">
+                <i class="fas fa-chart-bar"></i> Estadísticas
+              </button>
+            </div>
+          </div>
+
+          <div class="search-results" id="searchResults" style="display: none">
+            <h3>Resultados de la Búsqueda</h3>
+            <div class="results-info" id="resultsInfo"></div>
+          </div>
+        </section>
+
+        <!-- Tabla de datos -->
+        <section class="data-table-section">
+          <h2><i class="fas fa-table"></i> Registro de Datos</h2>
+
+          <div class="table-controls">
+            <div class="table-info">
+              <span id="tableInfo">Mostrando datos recientes</span>
+            </div>
+            <div class="table-actions">
+              <button class="btn btn-sm" onclick="exportarDatos()">
+                <i class="fas fa-download"></i> Exportar
+              </button>
+              <button
+                class="btn btn-sm btn-danger"
+                onclick="resetearBaseDatos()"
+              >
+                <i class="fas fa-trash-alt"></i> Restablecer BD
+              </button>
+            </div>
+          </div>
+
+          <div class="table-wrapper">
+            <table id="dataTable" class="data-table">
+              <thead>
+                <tr>
+                  <th>Fecha y Hora</th>
+                  <th>Temperatura (°C)</th>
+                  <th>Humedad (%)</th>
+                  <th>Luz (lux)</th>
+                </tr>
+              </thead>
+              <tbody id="tableBody">
+                <tr>
+                  <td colspan="4" class="loading">Cargando datos...</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <!-- Modal de Estadísticas -->
+    <div class="stats-modal" id="statsModal">
+      <div class="stats-content">
+        <div class="stats-header">
+          <h3><i class="fas fa-chart-bar"></i> Estadísticas de Sensores</h3>
+          <button class="close-modal" onclick="cerrarModal()">&times;</button>
+        </div>
+        <div id="statsContent">
+          <p>Cargando estadísticas...</p>
+        </div>
+      </div>
+    </div>
+
+    <script src="/static/app.js"></script>
+  </body>
+</html>
